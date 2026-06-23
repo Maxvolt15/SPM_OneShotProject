@@ -1,0 +1,282 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+\lstset{style=mystyle}
+
+\title{Iterative Sparse Matrix-Vector Computation\\ on Evolving Sparse Matrices}
+\author{\textbf{Suranjan Kumar Ghosh} \\ 
+        University of Pisa \\ 
+        SPM Course, a.y. 2025/2026}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This report documents the design, implementation, and evaluation of parallel and distributed approaches for iterative Sparse Matrix-Vector (SpMV) multiplication on evolving sparse matrices. We analyze three parallel execution models: C++ native threads, OpenMP tasks, and a hybrid distributed-memory MPI + OpenMP approach. Special focus is dedicated to the challenges of irregular sparsity patterns, workload distribution under circular row shifts, synchronization overhead, and scalability. This document serves as a living report, automatically tracking performance metrics across major codebase updates through our automated verification checkpoints.
+\end{abstract}
+
+\section{Introduction}
+Iterative Sparse Matrix-Vector (SpMV) multiplication is a core computational kernel in scientific computing, graph processing, and machine learning. In many modern workloads, the structure of the sparse matrix evolves over time, representing dynamic interactions. 
+This project studies the implementation of an iterative SpMV system using the Compressed Sparse Row (CSR) format under periodic circular row shifts (evolution epochs). 
+
+The workload is characterized by two distinct sparsity configurations:
+\begin{itemize}
+    \item \textbf{Regular mode}: Non-zero values are uniformly distributed across rows, ensuring standard load balance.
+    \item \textbf{Irregular mode}: Non-zeros are concentrated in specific dense row regions, creating significant load balancing challenges for parallel runtimes.
+\end{itemize}
+
+\section{Execution Environment \& Methodology}
+To ensure reproducibility and standard comparison, all benchmarks are executed under a controlled environment.
+
+\subsection{Hardware Specifications}
+\begin{itemize}
+    \item \textbf{CPU Model}: Dual-socket Intel(R) Xeon(R) CPU E5-2650 v3 @ 2.30GHz.
+    \item \textbf{Cores/Threads}: 20 physical cores (10 cores per socket) and 40 logical hardware threads with Hyper-Threading active.
+    \item \textbf{Caches}:
+    \begin{itemize}
+        \item \textbf{L1 Data/Instruction Cache}: 32 KiB per core (640 KiB total per instance).
+        \item \textbf{L2 Cache}: 256 KiB per core (5 MiB total per instance).
+        \item \textbf{L3 Cache}: 25 MiB shared per socket (50 MiB total system L3).
+    \end{itemize}
+    \item \textbf{NUMA Configuration}: 2 NUMA nodes, with Node 0 managing even logical cores and Node 1 managing odd logical cores.
+\end{itemize}
+
+\subsection{Software and Compiler Configuration}
+\begin{itemize}
+    \item \textbf{Compiler}: GCC (g++) version 12.x
+    \item \textbf{Compiler Flags}: \texttt{-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp -pthread}
+    \item \textbf{MPI Library}: OpenMPI 5.0.3 (gnu12)
+\end{itemize}
+
+\section{Sequential Baseline Analysis (Batch 0)}
+The sequential implementation serves as our reference. It generates a sparse matrix once, then runs $500$ iterations. Every $25$ iterations (an epoch), the rows are logically shifted by a coprime stride. The SpMV kernel computes:
+\begin{equation}
+    y_i = \sum_{j} A_{\text{src\_row}, j} \cdot x_j
+\end{equation}
+where $\text{src\_row} = (i + n - \text{row\_shift}) \pmod n$. 
+
+\subsection{Performance Characterization}
+Our initial sequential runs on standard benchmark parameters ($N=500\,000$ rows, $nz=20\,000\,000$ non-zeros) show the following baseline execution times:
+\begin{itemize}
+    \item \textbf{Regular Mode}: 47.7754 seconds.
+    \item \textbf{Irregular Mode}: 47.1018 seconds.
+\end{itemize}
+Despite the variance in row sizes under irregular mode, sequential execution times are similar because the total number of arithmetic operations (floating-point multiplications and additions) remains identical. However, parallel versions will face significant load balancing bottlenecks due to the concentration of non-zeros in irregular mode.
+
+\section{Shared-Memory Parallelization}
+
+In this section, we discuss our shared-memory parallel implementations. We begin with a detailed review of our C++ Native Threads implementation (Phase 2A) and its scalability characteristics.
+
+\subsection{C++ Native Threads Implementation (Phase 2A)}
+
+\subsubsection{Design and Architecture}
+To parallelize the iterative SpMV computation using C++ std::thread, we implemented several performance-oriented techniques:
+\begin{itemize}
+    \item \textbf{Persistent Thread Pool}: Spawning and joining threads in every iteration introduces high runtime overhead. Instead, we spawn $T$ threads exactly once at the beginning of the computation. Each worker thread runs a persistent loop for 500 iterations, synchronizing at stage boundaries.
+    \item \textbf{Synchronization via std::barrier}: We use C++20 \texttt{std::barrier} for extremely low-overhead thread synchronization. Barriers are placed: (1) before SpMV begins, (2) after the SpMV kernel to ensure all outputs are written, (3) after thread-local sum-of-squares calculation to compute the global norm, and (4) after elements are scaled and before the double-buffering vector pointer swap.
+    \item \textbf{Alternate Buffering}: To avoid copying vector elements between iterations, workers keep thread-local pointers to the current input ($x$) and output ($y$) data segments. At the end of each iteration, they swap these local pointers in lockstep.
+\end{itemize}
+
+\subsubsection{Workload Partitioning and Evolving Matrix Bottlenecks}
+We evaluated three scheduling strategies to map row computation to threads:
+\begin{enumerate}
+    \item \textbf{Static Row-Block Partitioning}: Each thread is assigned a contiguous static range of logical rows ($N / T$).
+    \item \textbf{Block-NNZ Partitioning}: Rows are partitioned such that each thread is assigned an approximately equal number of non-zero elements at \texttt{row\_shift = 0}.
+    \item \textbf{Dynamic Counter Partitioning}: Threads dynamically fetch row blocks (chunk size = 64) from a shared atomic counter (\texttt{std::atomic<size\_t>}).
+\end{enumerate}
+
+Our benchmarks reveal a critical performance bottleneck under circular row evolution. In irregular mode, non-zero elements are concentrated in dense blocks at the top of the matrix. While Block-NNZ partitioning achieves perfect load balancing at \texttt{row\_shift = 0}, the circular shifts at epoch boundaries ($25$ iterations) move these physical dense rows across different threads. Consequently, in every epoch, some thread gets assigned the dense block and bottlenecks the barrier synchronization, yielding a poor speedup of only \textbf{1.08x} on 4 threads. 
+
+In contrast, dynamic counter partitioning dynamically distributes row blocks on-demand. When a thread is assigned a dense block, other threads dynamically pick up and compute more of the remaining sparse blocks, resolving the load imbalance. This dynamic scheduling achieves a speedup of \textbf{3.20x} on 4 threads for the irregular matrix.
+
+\subsubsection{Scalability and Hardware Architecture Analysis}
+Using our dynamic schedule, we benchmarked the scaling of C++ threads on the dual-socket Intel Xeon E5-2650 v3 (20 physical cores, 40 hardware threads):
+\begin{itemize}
+    \item \textbf{Single-Socket Scaling (1 to 10 threads)}: Runtimes scale almost linearly, reaching \textbf{7.50x} speedup on 10 threads for regular matrices, representing a parallel efficiency of 75\%.
+    \item \textbf{Cross-Socket/NUMA Boundary (10 to 20 threads)}: Scaling efficiency drops when threads span across sockets (efficiency falls from 75\% to 56\% on 20 threads). This is due to NUMA effects: inter-socket QPI interconnect latency and shared memory bus contention.
+    \item \textbf{Hyper-Threading Domain (20 to 40 threads)}: Increasing threads from 20 to 40 logical processors yields minor speedup improvements (from 11.36x to 12.36x for regular). Since SpMV is a memory-bound kernel (performing few operations per byte read), sharing cache and execution pipelines within a physical core does not alleviate the memory bandwidth bottleneck.
+\end{itemize}
+
+\subsection{OpenMP Tasks Implementation (Phase 2B)}
+
+\subsubsection{Design and Tasking Architecture}
+We implemented a task-based parallel version of the iterative SpMV computation using OpenMP:
+\begin{itemize}
+    \item \textbf{Single Persistent Parallel Region}: Similar to C++ threads, the parallel region \texttt{\#pragma omp parallel} is opened once outside the main 500-iteration loop to prevent thread startup overhead.
+    \item \textbf{Dynamic Task Spawning}: Inside the loop, one thread executes a \texttt{\#pragma omp single nowait} construct to dynamically spawn tasks. Spawning tasks with \texttt{nowait} enables other threads to immediately steal and execute them.
+    \item \textbf{Barriers and Task Completion}: We use \texttt{\#pragma omp barrier} at the end of the SpMV, reduction, and scaling phases. In OpenMP, a thread barrier also acts as a task barrier, guaranteeing that all previously spawned tasks are executed and completed before any thread proceeds.
+\end{itemize}
+
+\subsubsection{Task Granularity (Chunk Size) Evaluation}
+We analyzed the impact of task granularity (chunk size: number of rows computed per task) at 4 threads:
+\begin{itemize}
+    \item \textbf{Fine Granularity (Chunk = 256)}: Runtime is \textbf{18.90 seconds} (Speedup: \textbf{2.53x}). Spawning $1953$ tasks per iteration introduces significant runtime task-scheduling queue contention, degrading performance.
+    \item \textbf{Medium Granularity (Chunk = 1024)}: Runtime is \textbf{15.27 seconds} (Speedup: \textbf{3.13x}). This represents a balanced configuration, mitigating queue overhead while offering sufficient task concurrency.
+    \item \textbf{Coarse Granularity (Chunk = 4096)}: Runtime is \textbf{14.56 seconds} (Speedup: \textbf{3.28x}). Generating only $122$ tasks minimizes scheduler overhead. Since $122$ tasks are ample to distribute across $4$ threads ($\sim 30$ tasks/thread), it achieves the best performance.
+\end{itemize}
+
+\subsubsection{OpenMP Tasks Scalability and Bottlenecks}
+We evaluated the scalability of OpenMP Tasks up to 40 threads with a chunk size of 1024. While the implementation scales well within a single socket (reaching \textbf{5.55x} speedup on 10 threads), it exhibits severe performance degradation at 20 threads (speedup \textbf{5.49x}) and 40 threads (speedup \textbf{3.86x}):
+\begin{enumerate}
+    \item \textbf{Task Queue Contention}: With 20 and 40 threads, the OpenMP scheduler's internal queues experience heavy lock contention, neutralizing parallel speedups.
+    \item \textbf{Task Migration Cache Locality Loss}: In C++ threads, workers are persistent and process fixed ranges, maintaining hot L1/L2 caches. In OpenMP, tasks are dynamically stolen by any thread. A task operating on a particular row range might run on Socket 0 in one iteration and on Socket 1 in the next, causing cache invalidations and expensive remote memory access overhead across NUMA sockets.
+\end{enumerate}
+
+\section{Distributed-Memory Parallelization (Phase 3)}
+
+To scale beyond a single node and exploit hybrid compute clusters, we developed a distributed-memory parallel implementation using the Message Passing Interface (MPI) combined with OpenMP (Hybrid MPI + OpenMP). 
+
+\subsection{Design and Matrix Partitioning}
+We employ a 1D block-row partitioning strategy for the sparse matrix $A$. The $N$ logical rows are divided among the $P$ MPI ranks. To handle load balancing during initialization, each rank $r$ calculates its row range $[start\_row, end\_row)$ using a balanced division:
+\begin{equation}
+    start\_row = r \cdot \lfloor N/P \rfloor + \min(r, N \pmod P)
+\end{equation}
+This ensures that the difference in row counts between ranks is at most one.
+Each MPI rank independently generates its assigned block-row portion of the CSR matrix in parallel using OpenMP threads. This local generation avoids global memory allocations and large-scale data transfers, which is crucial for scalability on distributed platforms.
+
+\subsection{Halo-Exchange and Communication Model}
+The iterative SpMV loop requires two major communication steps in each iteration to maintain mathematical consistency under dynamic row evolution:
+\begin{enumerate}
+    \item \textbf{Vector All-Gather (MPI\_Allgatherv)}: Before performing local SpMV, each rank must obtain the complete input vector $x$. Since each rank only owns a local partition $x\_local$, we perform an \texttt{MPI\_Allgatherv} to assemble the global vector $x\_global$ on all ranks. This represents a collective communication overhead of size $N$ doubles ($\approx 4$ MB at $N=500\,000$) per iteration.
+    \item \textbf{Logical Row Redistribution (MPI\_Alltoallv)}: The SpMV output vector must account for the coprime circular row shift. After computing the local matrix-vector multiplication $y\_temp = A_{local} \cdot x\_global$, the resulting elements must be mapped to their logical row destinations:
+    \begin{equation}
+        i_{\text{dest}} = (p + \text{row\_shift}) \pmod n
+    \end{equation}
+    where $p$ is the physical row index. The rank owner of $i_{\text{dest}}$ is determined via our logical routing helper \texttt{get\_rank\_owner}. To distribute these elements, each rank packs its computed values into destination-specific send buffers, performs an \texttt{MPI\_Alltoallv} collective communication, and then unpacks the received values sequentially into $y\_local$. This exchange transfers another $\approx 4$ MB of data across processes.
+    \item \textbf{Global Reductions for Normalization}: After the vector redistribution, the global $L_2$ norm of $y\_local$ must be calculated. Each rank computes its local sum-of-squares using OpenMP parallel reductions, and then performs an \texttt{MPI\_Allreduce} with the \texttt{MPI\_SUM} operator. The global norm is broadcast, and each rank scales its local segment in parallel.
+\end{enumerate}
+
+\subsection{Distributed Performance Bottlenecks}
+Our initial scaling sweeps on the Intel Xeon cluster node highlighted two key performance bottlenecks inherent in the standard distributed design:
+\begin{enumerate}
+    \item \textbf{Communication-to-Computation Ratio}: SpMV is a memory-bound kernel with a low operational intensity. In our baseline distributed implementation, each iteration required gathering $4$ MB and redistributing another $4$ MB of data. Across $500$ iterations, this resulted in $4$ GB of network/shared-memory loopback communication traffic, causing significant latency.
+    \item \textbf{Static Partitioning and Evolution Load Imbalance}: Although local computations were dynamically scheduled across OpenMP threads, the MPI ranks themselves were partitioned statically. When the dense block shifted to a different rank at epoch boundaries, the physical compute hot-spot relocated to a single rank. That rank bottlenecked the global collective synchronization barriers (\texttt{MPI\_Alltoallv} and \texttt{MPI\_Allgatherv}), forcing other ranks to sit idle.
+\end{enumerate}
+
+These limitations motivated the advanced optimizations implemented in Phase 4.
+
+\section{Phase 4: Advanced Optimizations}
+
+In Phase 4, we implemented three key optimizations to target collective communication latency, vectorization efficiency, and evolving workload load balancing.
+
+\subsection{Collective Communication Elimination}
+The shifted SpMV is defined as $y_i = \sum A_{\text{src\_row}, j} x_j$. In the baseline MPI implementation, the shift mapping required a costly global redistribution of the outputs using \texttt{MPI\_Alltoallv} (involving buffer packing/unpacking and all-to-all exchanges).
+We mathematically reformulated this:
+\begin{enumerate}
+    \item We perform a local, unshifted SpMV on each rank: $y'_{local} = A_{local} \cdot x_{global}$ (using stationary rows of $A$).
+    \item We calculate the global norm $\|y'\|$ via local sum-of-squares and a scalar \texttt{MPI\_Allreduce}.
+    \item We gather $y'_{local}$ to $y'_{global}$ using a single \texttt{MPI\_Allgatherv} collective.
+    \item We reconstruct the normalized input vector $x\_global$ for the next iteration locally on each rank using the permutation mapping:
+    \begin{equation}
+        x_i = y'_{(i + n - \text{row\_shift}) \pmod n} / \|y'\|
+    \end{equation}
+\end{enumerate}
+This completely eliminated the \texttt{MPI\_Alltoallv} step. The total volume of vector collective communication per iteration was cut in half (from $\approx 8$ MB to $\approx 4$ MB), and all packing/unpacking overhead was avoided. This collective elimination yielded a **2x to 3x** speedup for MPI executions (e.g., \texttt{mpi\_2r\_10t} irregular runtime dropped from \textbf{18.78 s} to \textbf{6.92 s}).
+
+\subsection{Compiler-Guided SIMD Vectorization}
+We annotated the inner SpMV loops of all implementations with \texttt{\#pragma GCC ivdep}. This directive informs the compiler that there are no loop-carried data dependencies (since accumulations are into a local scalar), enabling the compiler to generate vector gather-multiply-add instructions (AVX2/AVX-512) for the sparse vector updates.
+
+\subsection{Dynamic Scheduling under Workload Evolution}
+In irregular mode, dense row blocks shift logical locations at epoch boundaries. As a result, static row-block or static Block-NNZ partitions built at \texttt{row\_shift = 0} suffer from severe load imbalance as the heavy rows shift from one thread's partition to another, resulting in high barrier wait times.
+To resolve this, we changed the default scheduler for irregular matrices to \texttt{dynamic} in C++ Threads. Threads dynamically fetch row blocks on-demand, maintaining a balanced load regardless of the shift. This modification yielded an immediate **2.6x** speedup for the irregular matrix (runtime dropped from \textbf{41.93 s} to \textbf{15.65 s} on 4 threads), matching the performance of OpenMP Tasks.
+
+\section{Performance Evaluation and Comparison}
+We compare the performance and parallel efficiency of the three implementations (C++ Threads, OpenMP Tasks, and Hybrid MPI+OpenMP) on the $N=500\,000$ matrix size (Table~\ref{tab:codebase_checkpoints}).
+
+\subsection{Comparative Analysis}
+\begin{itemize}
+    \item \textbf{Peak Performance}: C++ Threads utilizing a persistent thread pool and a dynamic loop scheduler achieve the best overall performance, reaching a peak speedup of \textbf{12.80x} on 40 threads (irregular mode).
+    \item \textbf{OpenMP Tasks Overhead}: OpenMP Tasks scale well up to 10 threads (speedup \textbf{5.52x}) but experience performance degradation at high thread counts (speedup drops to \textbf{4.06x} at 40 threads). This is caused by internal task queue lock contention and cache invalidations due to task migration across NUMA nodes.
+    \item \textbf{Optimized Hybrid MPI Performance}: Thanks to the collective communication elimination, the Hybrid MPI + OpenMP model demonstrates outstanding scalability. For regular matrices, Ranks=2 with Threads=10 achieves a speedup of \textbf{10.36x} (4.61 s). For irregular matrices, it achieves a speedup of \textbf{6.80x} (6.92 s). Increasing resources to Ranks=2 with Threads=20 yields a peak MPI speedup of \textbf{11.13x} (4.29 s) on regular matrices and \textbf{9.43x} (4.99 s) on irregular matrices, matching the performance of native threads.
+\end{itemize}
+
+\subsection{2D Density Scaling Sweep}
+To evaluate how matrix density and problem size impact parallel performance, we conducted a multi-dimensional scaling sweep. We varied both the row count $N$ and total non-zero elements $nz$ across three density regimes (average elements per row $D = nz/N \in \{4, 40, 1000\}$) in both regular and irregular modes. We benchmarked three runtime environments: the sequential reference, dynamic C++ Threads (20 threads), and Hybrid MPI+OpenMP (4 ranks $\times$ 5 threads per rank, 20 cores total). The results are documented in Table~\ref{tab:density_sweep}.
+
+\begin{table}[h]
+\centering
+\caption{2D Matrix Density Scaling Sweep ($D = nz/N$)}
+\label{tab:density_sweep}
+\vspace{0.5em}
+\begin{tabular}{lcccccc}
+\hline
+\textbf{N} & \textbf{NZ} & \textbf{Density (D)} & \textbf{Mode} & \textbf{Seq. Time (s)} & \textbf{Threads 20t (s)} & \textbf{MPI 4r 5t (s)} \\ \hline
+5000 & 20000 & 4 (Low) & Regular & 0.0373 & 0.0151 (2.47x) & 0.0848 (0.44x) \\
+5000 & 20000 & 4 (Low) & Irregular & 0.0405 & 0.0220 (1.84x) & 0.0846 (0.48x) \\ \hline
+50000 & 200000 & 4 (Low) & Regular & 0.3989 & 0.0613 (6.50x) & 0.7586 (0.53x) \\
+50000 & 200000 & 4 (Low) & Irregular & 0.4448 & 0.0541 (8.22x) & 0.7562 (0.59x) \\ \hline
+5000 & 200000 & 40 (Med) & Regular & 0.1626 & 0.0370 (4.39x) & 0.0916 (1.77x) \\
+5000 & 200000 & 40 (Med) & Irregular & 0.1880 & 0.0461 (4.08x) & 0.1112 (1.69x) \\ \hline
+500000 & 20000000 & 40 (Med) & Regular & 48.0535 & 4.4319 (10.84x) & 11.2667 (4.27x) \\
+500000 & 20000000 & 40 (Med) & Irregular & 47.5348 & 4.1233 (11.53x) & 16.3848 (2.90x) \\ \hline
+5000 & 5000000 & 1000 (High) & Regular & 5.1468 & 0.5008 (10.28x) & 0.5076 (10.14x) \\
+5000 & 5000000 & 1000 (High) & Irregular & 5.1453 & 0.5915 (8.70x) & 1.1005 (4.68x) \\ \hline
+20000 & 20000000 & 1000 (High) & Regular & 20.7588 & 2.0850 (9.96x) & 2.3047 (9.01x) \\
+20000 & 20000000 & 1000 (High) & Irregular & 20.9401 & 2.2265 (9.40x) & 4.3639 (4.80x) \\ \hline
+\end{tabular}
+\end{table}
+
+Our analysis reveals several critical scalability behaviors:
+\begin{enumerate}
+    \item \textbf{Sparsity Limit (Latency Bound)}: At low density ($D=4$), the sequential runtime is short (under 0.44s). C++ Threads scale well as $N$ increases (from 2.47x to 8.22x speedup) because the larger workload amortizes barrier latency. However, Hybrid MPI exhibits a severe parallel slowdown (under 0.59x speedup) in all cases. This is because the local SpMV computation per rank takes less than a millisecond, meaning the collective communication overhead of gathering and redistributing vectors completely dominates the runtime.
+    \item \textbf{Density Limit (Amortized Overhead)}: In the high-density regime ($D=1000$), the communication payload is tiny (e.g. 40 KB for $N=5000$) while the floating-point work per iteration is high. This 100x reduction in the communication-to-computation ratio completely amortizes synchronization and communication overheads. Consequently, for regular matrices, both parallel and distributed runs scale exceptionally well on 20 cores (MPI achieving \textbf{10.14x} speedup at $N=5000$ and \textbf{9.01x} at $N=20000$, matching C++ Threads' \textbf{10.28x} and \textbf{9.96x} speedups).
+    \item \textbf{Static vs. Dynamic Load Balancing under Row Evolution}: At $D=1000$ irregular mode, MPI speedup drops significantly to \textbf{4.68x} (at $N=5000$) and \textbf{4.80x} (at $N=20000$) compared to regular mode. Because MPI ranks are statically row-partitioned, shifting dense blocks dynamically relocates the core compute hot-spot to a single process. That process bottlenecks the MPI collectives, forcing other ranks to sit idle. In contrast, C++ Threads' loop-level dynamic thread-scheduling coordinates work sharing within a single address space, maintaining a high speedup of \textbf{8.70x} and \textbf{9.40x} respectively.
+\end{enumerate}
+
+\newpage
+\appendix
+\section{Update Notes \& Checkpoints}
+We enforce strict verification rules for codebase updates:
+\begin{enumerate}
+    \item Every implementation must pass the validation suite ($N=5000$, $nz=20000$) under both regular and irregular modes.
+    \item Checksums and Rayleigh quotients must match the sequential reference exactly.
+    \item Benchmarks are executed at standard size ($N=500\,000$, $nz=20\,000\,000$) to measure runtimes.
+\end{enumerate}
+
+The table below lists all logged checkpoints of our codebase:
+
+\begin{table}[h]
+\centering
+\caption{Codebase Update Checkpoints and Metrics}
+\label{tab:codebase_checkpoints}
+\vspace{1em}
+\input{table_metrics.tex}
+\end{table}
+
+\end{document}

@@ -1,0 +1,28 @@
+# Compilation artifacts
+seq
+omp_parallel
+threads_parallel
+mpi_parallel
+mpi_parallel_old
+*.o
+*.obj
+*.exe
+*.out
+*.app
+
+# Archive files
+*.tar.gz
+*.zip
+*.tgz
+
+# Python cache
+__pycache__/
+*.pyc
+
+# OS specific files
+.DS_Store
+Thumbs.db
+
+# IDEs and editors
+.vscode/
+.idea/

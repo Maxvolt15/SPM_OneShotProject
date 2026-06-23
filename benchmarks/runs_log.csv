@@ -1,0 +1,61 @@
+timestamp,version,type,compiler_flags,val_reg_ok,val_irreg_ok,bench_reg_time,bench_reg_rayleigh,bench_reg_checksum,bench_irreg_time,bench_irreg_rayleigh,bench_irreg_checksum
+2026-06-22 16:21:59,baseline,sequential,-O3 -std=c++20 -Wall -Wextra -march=native,True,True,47.775369,5.601504662506888,0xa6198d8d0c53d9c,47.101817,4.223260535478325,0xd7cf2c73ae05fec6
+2026-06-23 17:26:01,threads_4,threads_4t_default,-O3 -march=native -std=c++20,True,True,16.515852,5.601504662506896,0xc7d804b0c2c5d682,43.655847,4.22326053547825,0xe0e226693e16c68f
+2026-06-23 17:26:43,threads_4_dynamic,threads_4t_dynamic,-O3 -march=native -std=c++20,True,True,14.140693,5.601504662506896,0xc7d804b0c2c5d682,14.724798,4.22326053547825,0xe0e226693e16c68f
+2026-06-23 17:27:55,threads_2_dynamic,threads_2t_dynamic,-O3 -std=c++20 -Wall -Wextra -march=native -pthread,True,True,25.737912,5.601504662506879,0xa80e0002f356747e,26.671081,4.223260535478307,0x8d69dffbbe0deec5
+2026-06-23 17:28:12,threads_8_dynamic,threads_8t_dynamic,-O3 -std=c++20 -Wall -Wextra -march=native -pthread,True,True,7.645797,5.601504662506938,0xaea150d477312fbc,7.861689,4.223260535478238,0xca3012a1e5eee223
+2026-06-23 17:28:25,threads_10_dynamic,threads_10t_dynamic,-O3 -std=c++20 -Wall -Wextra -march=native -pthread,True,True,6.366414,5.601504662506938,0xd19b169834233897,6.535163,4.223260535478208,0x7b029f9d03ea2987
+2026-06-23 17:28:35,threads_20_dynamic,threads_20t_dynamic,-O3 -std=c++20 -Wall -Wextra -march=native -pthread,True,True,4.205243,5.601504662506936,0xb6db216b06d5e767,4.21036,4.223260535478202,0x61e45a0904a1d258
+2026-06-23 17:28:43,threads_40_dynamic,threads_40t_dynamic,-O3 -std=c++20 -Wall -Wextra -march=native -pthread,True,True,3.866455,5.601504662506922,0xc83fe586d429f810,3.655553,4.223260535478204,0x19e9b9a057a6f817
+2026-06-23 18:31:39,openmp_4,openmp_4t_1024chunk,-O3 -march=native -std=c++20,True,True,15.265144,5.601504662506927,0x730325430a08419,15.52303,4.223260535478212,0xe9d0b39f47cc4bc6
+2026-06-23 18:33:05,openmp_2_chunk1024,openmp_2t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,24.714908,5.601504662506928,0xaf432a0cce7bdcb6,24.658131,4.223260535478212,0x27823aff9cf0d60c
+2026-06-23 18:33:25,openmp_8_chunk1024,openmp_8t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,9.460778,5.601504662506927,0x849d15f6da9872b0,9.484278,4.223260535478212,0xf24eb73f92a708e1
+2026-06-23 18:33:43,openmp_10_chunk1024,openmp_10t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,8.604133,5.601504662506927,0x5ada40ec41ee835a,8.596031,4.223260535478212,0xa9940827c7626157
+2026-06-23 18:34:01,openmp_20_chunk1024,openmp_20t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,8.701761,5.601504662506927,0x329f508fe81509d7,8.643176,4.223260535478212,0x554bff6eca4ef422
+2026-06-23 18:34:28,openmp_40_chunk1024,openmp_40t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,12.391836,5.601504662506927,0xf020b18d726ed003,10.780708,4.22326053547821,0x8297cb43722fc34a
+2026-06-23 18:35:07,openmp_4_chunk256,openmp_4t_256chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,18.900967,5.601504662506926,0x45c70071da147103,19.178308,4.223260535478212,0x827edab7cb2c304d
+2026-06-23 18:35:37,openmp_4_chunk4096,openmp_4t_4096chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,14.557413,5.601504662506926,0x33888fcc3ef72e57,14.384509,4.22326053547821,0xe284c9eeff568a8d
+2026-06-23 18:38:03,openmp_2_chunk1024,openmp_2t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,24.720039,5.601504662506925,0x67a91c86cd66df9c,24.610845,4.223260535478208,0x5e64dbab403b57f2
+2026-06-23 18:38:23,openmp_8_chunk1024,openmp_8t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,9.490849,5.601504662506926,0x7b7abde246bb7950,9.4333,4.223260535478212,0x44ef03e530586bd
+2026-06-23 18:38:41,openmp_10_chunk1024,openmp_10t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,8.557501,5.601504662506927,0x7bd00d070880a3b2,8.739654,4.223260535478212,0xebb5ebb053b480a0
+2026-06-23 18:38:59,openmp_20_chunk1024,openmp_20t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,8.667515,5.601504662506927,0xe4150e8875d46000,8.834949,4.22326053547821,0x55a8083f517951a1
+2026-06-23 18:39:22,openmp_40_chunk1024,openmp_40t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,11.042604,5.601504662506926,0x7bbadefaaeed8739,10.884702,4.22326053547821,0x64c40e3f425474d
+2026-06-23 18:40:01,openmp_4_chunk256,openmp_4t_256chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,18.242875,5.601504662506924,0x50d4f7e918e5b8c4,19.19123,4.223260535478212,0xf1634f59ea7086bd
+2026-06-23 18:40:31,openmp_4_chunk4096,openmp_4t_4096chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,14.579144,5.601504662506927,0x828bc454afec5b17,14.426531,4.223260535478213,0xed7f2d673fa2497b
+2026-06-23 18:52:28,mpi_test_run,mpi_2r_4t,-O3 -march=native -std=c++20,True,True,19.979431,5.601504662506938,0x316dc4cc425dce49,26.048903,4.223260535478239,0xcee5f92f70267c15
+2026-06-23 18:54:06,mpi_2r_2t,mpi_2r_2t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,26.950635,5.601504662506896,0xb2ede54f887af0b,35.843317,4.223260535478252,0xd57b0c13db378930
+2026-06-23 18:54:50,mpi_2r_5t,mpi_2r_5t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,18.582063,5.601504662506939,0xcc21b882cde7d0e2,23.558189,4.223260535478206,0xcf5bd722ad38db74
+2026-06-23 18:55:28,mpi_2r_10t,mpi_2r_10t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,16.963317,5.601504662506932,0xc140e0fe56f5a6d8,18.786579,4.223260535478203,0xffbf0be468e774e
+2026-06-23 18:56:04,mpi_2r_20t,mpi_2r_20t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,16.650214,5.601504662506923,0xac69edad67b26517,17.120276,4.223260535478206,0x2cda31c3a6390fa9
+2026-06-23 18:56:48,mpi_4r_2t,mpi_4r_2t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,14.866505,5.601504662506935,0xc818b2922722a1d5,26.88926,4.223260535478239,0x83abe6a3941bafae
+2026-06-23 18:57:18,mpi_4r_5t,mpi_4r_5t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,10.938257,5.601504662506932,0xc3cea3032c1f1a92,16.182518,4.223260535478203,0xed24e3809c15bf5e
+2026-06-23 18:57:45,mpi_4r_10t,mpi_4r_10t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,11.437962,5.601504662506923,0x5868623246a44329,13.17542,4.223260535478206,0x76d46e85cfaecbab
+2026-06-23 22:40:22,final_check_seq,sequential_1t_default,-O3 -march=native -std=c++20,True,True,47.805996,5.601504662506888,0xa6198d8d0c53d9c,47.22561,4.223260535478325,0xd7cf2c73ae05fec6
+2026-06-23 22:40:51,final_check_threads,threads_4t_dynamic,-O3 -march=native -std=c++20,True,True,14.098011,5.601504662506896,0xc7d804b0c2c5d682,14.682437,4.22326053547825,0xe0e226693e16c68f
+2026-06-23 22:41:23,final_check_openmp,openmp_4t_1024chunk,-O3 -march=native -std=c++20,True,True,15.524458,5.601504662506926,0xd5c94a5e43bdd876,15.473532,4.22326053547821,0x9c67d44da45a9336
+2026-06-23 22:42:28,final_check_mpi,mpi_2r_2t,-O3 -march=native -std=c++20,True,True,27.245241,5.601504662506896,0xb2ede54f887af0b,35.398406,4.223260535478252,0xd57b0c13db378930
+2026-06-24 00:49:57,mpi_opt,mpi_2r_2t,-O3 -march=native -std=c++20,True,True,16.033733,5.601504662506885,0x117a77f43f2c596e,23.980881,4.223260535478238,0x43434463c915bbe9
+2026-06-24 00:51:17,mpi_old_comparison,mpi_2r_2t,-O3 -march=native -std=c++20,True,True,26.726152,5.601504662506896,0xb2ede54f887af0b,35.371082,4.223260535478252,0xd57b0c13db378930
+2026-06-24 00:53:03,openmp_opt,openmp_4t_1024chunk,-O3 -march=native -std=c++20,True,True,15.590649,5.601504662506927,0xb2c62fe60914bff5,15.480379,4.22326053547821,0xf8a7144bed20e8e1
+2026-06-24 00:54:08,threads_opt,threads_4t_default,-O3 -march=native -std=c++20,True,True,16.725627,5.601504662506896,0xc7d804b0c2c5d682,41.929733,4.22326053547825,0xe0e226693e16c68f
+2026-06-24 00:57:24,openmp_opt,openmp_4t_1024chunk,-O3 -march=native -std=c++20,True,True,15.541755,5.601504662506926,0x926345a328fe3683,15.705003,4.223260535478212,0x3235002f67509968
+2026-06-24 00:57:52,threads_opt,threads_4t_default,-O3 -march=native -std=c++20,True,True,16.975225,5.601504662506896,0xc7d804b0c2c5d682,15.64722,4.22326053547825,0xe0e226693e16c68f
+2026-06-24 00:59:02,threads_2_dynamic,threads_2t_dynamic,-O3 -std=c++20 -Wall -Wextra -march=native -pthread,True,True,26.489159,5.601504662506879,0xa80e0002f356747e,26.629418,4.223260535478307,0x8d69dffbbe0deec5
+2026-06-24 00:59:20,threads_8_dynamic,threads_8t_dynamic,-O3 -std=c++20 -Wall -Wextra -march=native -pthread,True,True,8.210138,5.601504662506938,0xaea150d477312fbc,8.410121,4.223260535478238,0xca3012a1e5eee223
+2026-06-24 00:59:34,threads_10_dynamic,threads_10t_dynamic,-O3 -std=c++20 -Wall -Wextra -march=native -pthread,True,True,6.819025,5.601504662506938,0xd19b169834233897,6.914499,4.223260535478208,0x7b029f9d03ea2987
+2026-06-24 00:59:44,threads_20_dynamic,threads_20t_dynamic,-O3 -std=c++20 -Wall -Wextra -march=native -pthread,True,True,4.425718,5.601504662506936,0xb6db216b06d5e767,4.352273,4.223260535478202,0x61e45a0904a1d258
+2026-06-24 00:59:53,threads_40_dynamic,threads_40t_dynamic,-O3 -std=c++20 -Wall -Wextra -march=native -pthread,True,True,3.917594,5.601504662506922,0xc83fe586d429f810,3.680422,4.223260535478204,0x19e9b9a057a6f817
+2026-06-24 01:00:47,openmp_2_chunk1024,openmp_2t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,24.223454,5.601504662506928,0xbb5576378f262420,24.308161,4.223260535478217,0x187abe68821e0afd
+2026-06-24 01:01:07,openmp_8_chunk1024,openmp_8t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,9.523663,5.601504662506927,0x834f8f39f29080aa,9.43997,4.22326053547821,0x13a4405166031cb2
+2026-06-24 01:01:25,openmp_10_chunk1024,openmp_10t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,8.650401,5.601504662506927,0x40c75e1cb4bdf3a5,8.65069,4.223260535478211,0xb8a80a44243004c8
+2026-06-24 01:01:43,openmp_20_chunk1024,openmp_20t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,8.691598,5.601504662506927,0xf26ced61c54db7b9,8.806296,4.22326053547821,0xa383271c2bdbf307
+2026-06-24 01:02:07,openmp_40_chunk1024,openmp_40t_1024chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,10.711407,5.601504662506927,0x975df2d738abb5cf,11.588021,4.22326053547821,0xb77167806332f902
+2026-06-24 01:02:46,openmp_4_chunk256,openmp_4t_256chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,18.744641,5.601504662506925,0x7aa13e69ca33901d,19.126338,4.223260535478212,0x65dc1bd3e0868034
+2026-06-24 01:03:15,openmp_4_chunk4096,openmp_4t_4096chunk,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,14.41147,5.601504662506926,0xdd0fad8c88d3e12a,14.507618,4.223260535478212,0x8cd8786caa9730a8
+2026-06-24 01:04:12,mpi_2r_2t,mpi_2r_2t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,16.018506,5.601504662506885,0x117a77f43f2c596e,27.033039,4.223260535478238,0x43434463c915bbe9
+2026-06-24 01:04:33,mpi_2r_5t,mpi_2r_5t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,7.263761,5.601504662506939,0x497823aec89c10e1,11.931856,4.22326053547825,0xd0f207aa416384b4
+2026-06-24 01:04:47,mpi_2r_10t,mpi_2r_10t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,4.610049,5.601504662506929,0x1e7bc588d9248ee2,6.923343,4.22326053547822,0x73f64fd6d12a0417
+2026-06-24 01:04:58,mpi_2r_20t,mpi_2r_20t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,4.290718,5.601504662506932,0x1cce318020f90e65,4.997291,4.223260535478208,0x96f35e212bd0c68f
+2026-06-24 01:05:35,mpi_4r_2t,mpi_4r_2t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,10.136735,5.601504662506936,0x2daae5791013cd4b,24.536755,4.223260535478257,0x753d09d7f92bcdbf
+2026-06-24 01:05:53,mpi_4r_5t,mpi_4r_5t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,5.210372,5.601504662506931,0x42c41a4e345df85,10.539579,4.223260535478221,0xa87ee8a27ae61922
+2026-06-24 01:06:07,mpi_4r_10t,mpi_4r_10t,-O3 -std=c++20 -Wall -Wextra -march=native -fopenmp,True,True,5.195659,5.601504662506931,0x4ff01026c88ad999,7.174582,4.223260535478208,0xe3aaaa097ea9563b
