@@ -21,8 +21,9 @@ OneShot_proj/
 │   ├── iterative_SpMV_openmp.cpp  # Phase 2B: Persistent OpenMP parallel region & dynamic tasking
 │   └── Makefile               # Compiles 'omp_parallel'
 ├── distributed_mpi/
-│   ├── iterative_SpMV_mpi.cpp # Phase 3: Hybrid MPI + OpenMP block-row partitioning
-│   └── Makefile               # Compiles 'mpi_parallel'
+│   ├── iterative_SpMV_mpi.cpp # Phase 4 optimized Hybrid MPI (collective communication elimination)
+│   ├── iterative_SpMV_mpi_old.cpp # Phase 3 baseline Hybrid MPI (for comparison)
+│   └── Makefile               # Compiles both 'mpi_parallel' and 'mpi_parallel_old'
 ├── benchmarks/
 │   ├── verify.py              # Correctness validation and logging coordinator
 │   ├── run_scaling.sh         # Dynamic thread scaling automation sweep script
@@ -67,7 +68,9 @@ make -C parallel_openmp
 ```bash
 make -C distributed_mpi
 ```
-*Output binary*: `distributed_mpi/mpi_parallel`
+*Output binaries*:
+- `distributed_mpi/mpi_parallel` (Phase 4 optimized version)
+- `distributed_mpi/mpi_parallel_old` (Phase 3 baseline version for comparison)
 
 ---
 
@@ -88,7 +91,7 @@ Every binary shares the same core matrix generation parameters:
 ### 2. C++ Threads
 Provides a thread-count option and scheduling policy:
 * `-t <threads>`: Number of worker threads, default `4`.
-* `--schedule <static|nnz|dynamic>`: Row assignment scheduler (dynamic counter is default and required to balance evolved irregular matrices).
+* `--schedule <static|nnz|dynamic>`: Row assignment scheduler. In irregular mode, the default has been updated to `dynamic` because coping with circular row shift evolution dynamically balances workloads and prevents high barrier wait time compared to static or NNZ-static policies.
 ```bash
 ./parallel_threads/threads_parallel -n 500000 -nz 20000000 -m irregular -t 20 --schedule dynamic
 ```
@@ -104,8 +107,15 @@ Provides a thread-count option and task chunk size:
 ### 4. Distributed Hybrid MPI + OpenMP
 Provides a thread-count per process and must be run via `mpirun`:
 * `-t <threads>`: OpenMP threads per MPI rank.
+
+Run the optimized version (using collective communication elimination):
 ```bash
 mpirun -np 4 --oversubscribe ./distributed_mpi/mpi_parallel -n 500000 -nz 20000000 -m irregular -t 10
+```
+
+Run the old comparison baseline (using `MPI_Alltoallv` logical row redistribution):
+```bash
+mpirun -np 4 --oversubscribe ./distributed_mpi/mpi_parallel_old -n 500000 -nz 20000000 -m irregular -t 10
 ```
 
 ---
